@@ -1,0 +1,12 @@
+[Unit]
+Description=Limit the battery charge to 50 percent
+
+[Service]
+Environment=HIGH=50
+Environment=LOW=45
+ExecStart=/usr/libexec/charge-limit
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

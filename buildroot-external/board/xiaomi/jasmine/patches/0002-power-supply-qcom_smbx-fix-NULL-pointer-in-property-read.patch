@@ -1,0 +1,36 @@
+From: HAOS Mi A2 port
+Subject: [PATCH] power: supply: qcom_smbx: fix NULL pointer in property read
+
+smb_get_iio_chan() read the charger status through chip->chg_psy, which is
+only assigned after devm_power_supply_register() returns. The power supply
+core reads the properties during the registration, so the pointer was NULL.
+Read the status from the registers instead.
+---
+--- a/drivers/power/supply/qcom_smbx.c
++++ b/drivers/power/supply/qcom_smbx.c
+@@ -602,17 +602,20 @@
+ static int smb_get_iio_chan(struct smb_chip *chip, struct iio_channel *chan,
+ 			     int *val)
+ {
+-	int rc;
+-	union power_supply_propval status;
++	int rc, status;
+ 
+-	rc = power_supply_get_property(chip->chg_psy, POWER_SUPPLY_PROP_STATUS,
+-				       &status);
+-	if (rc < 0 || status.intval != POWER_SUPPLY_STATUS_CHARGING) {
++	/*
++	 * Read the status directly: chip->chg_psy is only set after the power
++	 * supply is registered, and the core reads properties during that
++	 * registration, which dereferenced a NULL pointer.
++	 */
++	rc = smb_get_prop_status(chip, &status);
++	if (rc < 0 || status != POWER_SUPPLY_STATUS_CHARGING) {
+ 		*val = 0;
+ 		return 0;
+ 	}
+ 
+ 	if (IS_ERR(chan)) {
+ 		dev_err(chip->dev, "Failed to chan, err = %li", PTR_ERR(chan));
+ 		return PTR_ERR(chan);
+ 	}

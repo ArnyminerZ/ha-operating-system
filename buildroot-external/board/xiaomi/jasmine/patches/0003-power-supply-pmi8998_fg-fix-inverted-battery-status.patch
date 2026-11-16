@@ -1,0 +1,23 @@
+From: HAOS Mi A2 port
+Subject: [PATCH] power: supply: pmi8998_fg: fix inverted battery status
+
+The status fallback read the current from pmi8998_fg_get_current(), which
+already reports a positive value while charging, but treated a negative value
+as charging. The battery showed Charging while it discharged and the other
+way round.
+---
+--- a/drivers/power/supply/pmi8998_fg.c	2026-11-16 09:08:40.593253720 +0100
++++ b/drivers/power/supply/pmi8998_fg.c	2026-11-16 09:08:40.606892445 +0100
+@@ -346,9 +346,10 @@
+ 				val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
+ 				break;
+ 			}
+-			if (temp < 0)
++			/* pmi8998_fg_get_current() is positive while charging */
++			if (temp > 0)
+ 				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+-			else if (temp > 0)
++			else if (temp < 0)
+ 				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+ 			else
+ 				val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;

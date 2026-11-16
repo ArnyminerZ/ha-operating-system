@@ -1,0 +1,70 @@
+#!/bin/sh
+# Keep the battery between LOW and HIGH percent while the phone is always
+# plugged in. At HIGH the USB input of the charger is suspended and the phone
+# runs from the battery, at LOW the input is resumed.
+#
+# The charger driver (qcom_smbx) has no charge threshold. Writing "Unknown" to
+# the status of the charger suspends the USB input, "Charging" resumes it.
+
+HIGH="${HIGH:-50}"
+LOW="${LOW:-45}"
+INTERVAL="${INTERVAL:-30}"
+# Always charge below this level, whatever the state, so the phone never drains
+FLOOR="${FLOOR:-20}"
+PS="${PS:-/sys/class/power_supply}"
+
+find_charger() {
+    for d in "${PS}"/*-charger; do
+        [ -w "${d}/status" ] && echo "${d}" && return 0
+    done
+    return 1
+}
+
+find_battery() {
+    for d in "${PS}"/*; do
+        [ "$(cat "${d}/type" 2>/dev/null)" = "Battery" ] && [ -r "${d}/capacity" ] \
+            && echo "${d}" && return 0
+    done
+    return 1
+}
+
+resume() {
+    [ -n "${CHARGER}" ] && echo Charging > "${CHARGER}/status" 2>/dev/null
+}
+
+# Both drivers load asynchronously
+until CHARGER=$(find_charger) && BATTERY=$(find_battery); do
+    sleep 5
+done
+echo "charge-limit: charger ${CHARGER}, battery ${BATTERY}, ${LOW}-${HIGH}%"
+
+# Never leave the input suspended when the service stops
+trap 'resume; exit 0' TERM INT EXIT
+
+state=charging
+while true; do
+    cap=$(cat "${BATTERY}/capacity" 2>/dev/null)
+    case "${cap}" in
+        ''|*[!0-9]*)
+            # No valid reading, charge to be safe
+            state=charging
+            resume
+            ;;
+        *)
+            if [ "${cap}" -ge "${HIGH}" ] && [ "${state}" = charging ]; then
+                state=limited
+                echo "charge-limit: ${cap}%, suspending charging"
+            elif [ "${cap}" -le "${LOW}" ] || [ "${cap}" -lt "${FLOOR}" ]; then
+                [ "${state}" = limited ] && echo "charge-limit: ${cap}%, resuming charging"
+                state=charging
+            fi
+            # Write the state every time, the charger can reset it on replug
+            if [ "${state}" = limited ]; then
+                echo Unknown > "${CHARGER}/status" 2>/dev/null
+            else
+                resume
+            fi
+            ;;
+    esac
+    sleep "${INTERVAL}"
+done

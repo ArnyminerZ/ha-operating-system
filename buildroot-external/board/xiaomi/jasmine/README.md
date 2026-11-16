@@ -70,13 +70,19 @@ when it merges cleanly, for every new upstream release.
   and its driver (`hci_uart`) crashes the kernel Bluetooth code, which hangs
   Home Assistant. The driver is blocked with `module_blacklist` on the kernel
   command line, a file in `/etc/modprobe.d` does not stop it from loading.
-- The charger driver (`qcom_smbx`) can crash with a NULL pointer while the
-  charger properties are read, which kills the Supervisor at boot. It is
-  blocked the same way. The charger hardware keeps charging on its own, only
-  the battery level from the fuel gauge is available in Linux.
 - The touchscreen does not work, its driver never registers an input device.
 - The boot image (kernel) and the system partition (kernel modules) are
   installed separately, they must always be updated together.
+
+## Charge limit
+
+The phone is always plugged in, so `charge-limit.service` keeps the battery
+between 45 and 50 percent. At 50 percent it suspends the USB input of the
+charger (writing `Unknown` to the `status` of the `*-charger` power supply), at
+45 percent it resumes it. Change `HIGH` and `LOW` in the service to use other
+levels. The input is always resumed when the service stops or the battery level
+can not be read, and below 20 percent. The `qcom_smbx` driver had a NULL pointer
+crash at boot, fixed by `0002-power-supply-qcom_smbx-fix-NULL-pointer-in-property-read.patch`.
 
 ## Screen timeout
 

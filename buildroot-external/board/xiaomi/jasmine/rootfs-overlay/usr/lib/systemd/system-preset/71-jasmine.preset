@@ -1,3 +1,4 @@
 enable qbootctl.service
 enable screen-timeout.service
 enable jasmine-integration.service
+enable charge-limit.service
