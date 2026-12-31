@@ -1,0 +1,117 @@
+name: Release Xiaomi Mi A2
+
+# Builds the Mi A2 image and publishes it as a jasmine-* release, when
+# xiaomi-jasmine gets a new HAOS version that has no release yet.
+
+on:
+  push:
+    branches:
+      - xiaomi-jasmine
+    paths:
+      - buildroot-external/meta
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if this HAOS version already has a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jasmine-release
+
+jobs:
+  release:
+    name: Build and release
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+          # The Makefile takes SOURCE_DATE_EPOCH from the history
+          fetch-depth: 0
+
+      - name: Check whether this version needs a release
+        id: check
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          . buildroot-external/meta
+          version="${VERSION_MAJOR}.${VERSION_MINOR}${VERSION_SUFFIX:+.${VERSION_SUFFIX}}"
+          assets=$(gh api --paginate "repos/${REPO}/releases" --jq '.[].assets[].name')
+          build=true
+          if [ "${FORCE}" != "true" ] && grep -qxF "haos_xiaomi-jasmine-${version}.raucb" <<< "${assets}"; then
+            build=false
+            echo "HAOS ${version} already has a release." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          echo "build=${build}" >> "${GITHUB_OUTPUT}"
+
+      # Phones only accept bundles signed with the key of their installed image.
+      # Without these secrets the build would make up a new key, so stop here.
+      - name: Add the signing key
+        if: steps.check.outputs.build == 'true'
+        env:
+          RAUC_CERT: ${{ secrets.JASMINE_RAUC_CERT }}
+          RAUC_KEY: ${{ secrets.JASMINE_RAUC_KEY }}
+        run: |
+          if [ -z "${RAUC_CERT}" ] || [ -z "${RAUC_KEY}" ]; then
+            echo "::error::Set the JASMINE_RAUC_CERT and JASMINE_RAUC_KEY secrets, see board/xiaomi/jasmine/README.md"
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "${RAUC_CERT}" > cert.pem
+          printf '%s\n' "${RAUC_KEY}" > key.pem
+          if [ "$(openssl x509 -in cert.pem -noout -pubkey)" != "$(openssl pkey -in key.pem -pubout)" ]; then
+            echo "::error::The signing certificate does not belong to the key"
+            exit 1
+          fi
+
+      - name: Free disk space
+        if: steps.check.outputs.build == 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo mkdir -p /mnt/cache /mnt/output
+          sudo chown "$(id -u):$(id -g)" /mnt/cache /mnt/output
+          mkdir output
+          sudo mount --bind /mnt/output output
+          sudo modprobe loop
+          df -h
+
+      - name: Restore the compiler cache
+        if: steps.check.outputs.build == 'true'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: /mnt/cache/cc
+          key: jasmine-cc-${{ github.run_id }}
+          restore-keys: jasmine-cc-
+
+      - name: Build
+        if: steps.check.outputs.build == 'true'
+        env:
+          CACHE_DIR: /mnt/cache
+        run: scripts/enter.sh make xiaomi_jasmine
+
+      - name: Save the compiler cache
+        if: steps.check.outputs.build == 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: /mnt/cache/cc
+          key: jasmine-cc-${{ github.run_id }}
+
+      # A pre-release is not offered to phones until it is marked as a release
+      - name: Publish the release
+        if: steps.check.outputs.build == 'true'
+        env:
+          PRERELEASE: "true"
+        run: buildroot-external/board/xiaomi/jasmine/release.sh
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f key.pem cert.pem

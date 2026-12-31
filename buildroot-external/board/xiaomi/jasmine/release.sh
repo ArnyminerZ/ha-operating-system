@@ -6,6 +6,7 @@
 # Run it on the build host after "make xiaomi_jasmine". The tag defaults to
 # jasmine-<date>-<n>. jasmine-update on the phone installs the newest release
 # whose tag starts with "jasmine-". The bundle was signed by the build.
+# With PRERELEASE=true the phone ignores it until it is promoted.
 set -euo pipefail
 
 REPO="${REPO:-ArnyminerZ/ha-operating-system}"
@@ -46,6 +47,11 @@ Files: the .raucb bundle is the update, the boot image and the disk image
 EON
 )
 
-gh release create "${TAG}" --repo "${REPO}" --target "$(git -C "${ROOT}" rev-parse HEAD)" \
+flags=()
+if [ "${PRERELEASE:-false}" = "true" ]; then
+    flags+=(--prerelease)
+fi
+
+gh release create "${TAG}" "${flags[@]}" --repo "${REPO}" --target "$(git -C "${ROOT}" rev-parse HEAD)" \
     --title "${TAG}" --notes "${notes}" \
     "${bundle}" "${bundle}.sha256" "${boot}" "${disk}"

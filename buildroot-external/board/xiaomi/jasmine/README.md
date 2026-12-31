@@ -57,7 +57,18 @@ one, and `jasmine-update install --reboot` to install it into the other slot.
 The Supervisor cannot do this, its update feed is hard-coded in the Supervisor
 and has no entry for this board.
 
-To publish a release, build with `make xiaomi_jasmine` and run
+The workflow `jasmine-release.yaml` builds and publishes a release when a new
+HAOS version is pushed to `xiaomi-jasmine` (it can also be run by hand). It
+publishes a pre-release, which phones ignore. Flash and test it, then mark it as
+the latest release on GitHub to offer it as an update. It needs the signing
+certificate and key in two repository secrets:
+
+```
+gh secret set JASMINE_RAUC_CERT < cert.pem
+gh secret set JASMINE_RAUC_KEY < key.pem
+```
+
+To publish a release by hand instead, build with `make xiaomi_jasmine` and run
 `board/xiaomi/jasmine/release.sh` (needs the `gh` CLI). The bundle is signed
 with the key of the build, keep it private and use the same one for every
 release, the phone only accepts bundles signed by the certificate in its image.

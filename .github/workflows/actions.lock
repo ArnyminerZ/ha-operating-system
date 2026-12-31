@@ -22,6 +22,9 @@ workflows:
         - 'home-assistant/actions@2026.11.0'
         - 'shogo82148/actions-upload-release-asset@v1.10.7'
         - 'sigstore/cosign-installer@v4.1.4'
+    '.github/workflows/jasmine-release.yaml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/label-actions.yml':
         - 'dessant/label-actions@v5.0.3'
     '.github/workflows/lock.yml':

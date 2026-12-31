@@ -64,7 +64,7 @@ jobs:
             if git push origin "${branch}"; then
               gh pr create --draft --base "${BRANCH}" --head "${branch}" \
                 --title "${title}" \
-                --body "Clean merge of upstream \`${TAG}\`. Build it locally with \`make xiaomi_jasmine\`, check the kernel patches and the boot image, then release it with \`board/xiaomi/jasmine/release.sh\`."
+                --body "Clean merge of upstream \`${TAG}\`. Check the kernel patches, merging it builds a pre-release with \`jasmine-release.yaml\`."
               pr=$(gh pr list --head "${branch}" --json url --jq '.[0].url')
               gh issue create --title "${title}" --body "Upstream published \`${TAG}\`. It merges cleanly, see the draft pull request ${pr}."
             else
