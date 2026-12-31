@@ -8,3 +8,5 @@ BOOT_SIZE=32M
 BOOT_SPL=false
 SUPERVISOR_MACHINE=qemuarm-64
 SUPERVISOR_ARCH=aarch64
+# Firmware pruning is only validated for Linux 6.18, the kernel here is 6.19
+PRUNE_FIRMWARE=false

@@ -7,3 +7,6 @@ tarball is `custom`.
 These boards (Xiaomi Mi A2) build a kernel which already contains some of the
 generic patches, e.g. the Bluetooth `0003` one, so only the patches that still
 apply are linked here.
+
+The VLAN `0002` patch is a real file here: upstream dropped it from the generic
+patches once their kernel had the fix, which this one may not.
